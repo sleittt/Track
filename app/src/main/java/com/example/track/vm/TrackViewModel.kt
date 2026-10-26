@@ -70,6 +70,7 @@ class TrackViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         when (TrackStore.status.value) {
             TrackStat.RECORDING -> {
+                TrackStore.flushCandidate()
                 TrackStore.status.value = TrackStat.STOPPED
                 app.stopService(Intent(app, TrackRecorderService::class.java))
                 exportTrack()
@@ -77,6 +78,8 @@ class TrackViewModel(app: Application) : AndroidViewModel(app) {
             else -> {
                 TrackStore.points.value = emptyList()
                 TrackStore.distanceMeters.value = 0f
+                TrackStore.committedLoc = null
+                TrackStore.candidateLoc = null
                 TrackStore.status.value = TrackStat.RECORDING
                 app.startForegroundService(Intent(app, TrackRecorderService::class.java))
             }

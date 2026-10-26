@@ -19,16 +19,59 @@ import kotlin.collections.plusAssign
 class TrackRecorderService : Service() {
 
     private lateinit var locationManager: LocationManager
+    private var lastGpsFixTime = 0L
+    private var lastFix: Location? = null   // последний ПРИНЯТЫЙ фикс — единая точка отсчёта
 
     private val listener = LocationListener { loc ->
+
+        if (loc.provider == LocationManager.GPS_PROVIDER) lastGpsFixTime = loc.time
+        if (loc.provider == LocationManager.NETWORK_PROVIDER &&
+            loc.time - lastGpsFixTime < 5000) return@LocationListener
+
+        if (loc.accuracy > 25f) return@LocationListener
+
+        val prev = lastFix
+        val r = FloatArray(1)
+        if (prev != null) {
+            Location.distanceBetween(prev.latitude, prev.longitude, loc.latitude, loc.longitude, r)
+        }
+        val dist = if (prev != null) r[0] else 0f
+        val dtMs = if (prev != null) (loc.time - prev.time).coerceAtLeast(1) else 1
+        val speedMs = dist / dtMs * 1000f
+
+        // ТЕЛЕПОРТ: >150 м и быстрее 40 м/с (144 км/ч)
+        val teleport = prev != null && dist > 150f && speedMs > 40f
+
+        // СКАЧОК ВЫШКИ: сетевой фикс, прыгнувший дальше 40 м от принятого положения
+        val networkJump = prev != null &&
+                loc.provider == LocationManager.NETWORK_PROVIDER && dist > 40f
+
+        if (teleport || networkJump) return@LocationListener
+
+        lastFix = loc
         TrackStore.currentLocation.value = loc
+
         if (TrackStore.status.value == TrackStat.RECORDING) {
-            TrackStore.points.value.lastOrNull()?.let { prev ->
-                val r = FloatArray(1)
-                Location.distanceBetween(prev.lat, prev.lon, loc.latitude, loc.longitude, r)
-                TrackStore.distanceMeters.value += r[0]
+            val c = TrackStore.committedLoc
+            if (c == null) {                       // первая точка трека
+                TrackStore.commitPoint(loc)
+                return@LocationListener
             }
-            TrackStore.points.value += TrackPoint(loc.time, loc.latitude, loc.longitude)
+            val cand = TrackStore.candidateLoc
+            if (cand == null) {                    // кандидата нет — решаем, движение ли это
+                val r = FloatArray(1)
+                Location.distanceBetween(c.latitude, c.longitude, loc.latitude, loc.longitude, r)
+                if (r[0] >= 2.5f) TrackStore.candidateLoc = loc   // сдвинулись >2.5 м — запоминаем
+                return@LocationListener                            // иначе шум стоянки, игнор
+            }
+            val rBack = FloatArray(1)
+            Location.distanceBetween(c.latitude, c.longitude, loc.latitude, loc.longitude, rBack)
+            if (rBack[0] < 10f) {
+                TrackStore.candidateLoc = null    // вернулись к подтверждённой — кандидат была вспышкой
+            } else {
+                TrackStore.commitPoint(cand)      // движение подтвердилось — кандидат в трек
+                TrackStore.candidateLoc = loc
+            }
         }
     }
 
@@ -65,6 +108,9 @@ class TrackRecorderService : Service() {
 
         locationManager.requestLocationUpdates(
             LocationManager.GPS_PROVIDER, 2000L, 1f, listener, Looper.getMainLooper()
+        )
+        locationManager.requestLocationUpdates(
+            LocationManager.NETWORK_PROVIDER, 2000L, 1f, listener, Looper.getMainLooper()
         )
         return START_STICKY
     }
