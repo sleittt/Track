@@ -1,31 +1,48 @@
 package com.example.track
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.preference.PreferenceManager
-import com.example.track.view.TrackScreen
-import com.example.track.vm.TrackViewModel
-import org.osmdroid.config.Configuration
+import androidx.compose.material3.MaterialTheme
+import androidx.core.content.ContextCompat
+import com.example.track.data.Repo
+import com.example.track.map.OfflineMap
+import com.example.track.network.Uploader
+import com.example.track.service.TrackerService
+import com.example.track.ui.MainScreen
+import com.example.track.ui.MainViewModel
 
 class MainActivity : ComponentActivity() {
-    private val viewModel: TrackViewModel by viewModels()
+    private val viewModel: MainViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Configuration.getInstance().load(
-            this,
-            PreferenceManager.getDefaultSharedPreferences(this)
-        )
+        OfflineMap.configure(this)   // до создания MapView
+        Repo.init(this)
+        Uploader.start(this)
+
+        // новый запуск экрана (не поворот): если смена закончена — прошлый трек не показываем
+        if (savedInstanceState == null && !Repo.isShiftActive()) Repo.clearFinishedShift()
+
+        // смена была начата, а сервис убит (обновление, нехватка памяти) — поднимаем
+        if (Repo.isShiftActive()) {
+            try {
+                ContextCompat.startForegroundService(
+                    this,
+                    Intent(this, TrackerService::class.java).setAction(TrackerService.ACTION_RESUME)
+                )
+            } catch (_: Exception) {
+            }
+        }
 
         enableEdgeToEdge()
         setContent {
-            TrackScreen(
-                viewModel = viewModel
-            )
+            MaterialTheme {
+                MainScreen(vm = viewModel)
+            }
         }
     }
 }
-
-
