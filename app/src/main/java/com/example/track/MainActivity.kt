@@ -12,7 +12,7 @@ import com.example.track.data.Repo
 import com.example.track.map.OfflineMap
 import com.example.track.network.Uploader
 import com.example.track.service.TrackerService
-import com.example.track.ui.MainScreen
+import com.example.track.ui.AppRoot
 import com.example.track.ui.MainViewModel
 
 class MainActivity : ComponentActivity() {
@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MaterialTheme {
-                MainScreen(vm = viewModel)
+                AppRoot(vm = viewModel)
             }
         }
     }

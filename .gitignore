@@ -13,3 +13,9 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# ответы API АСМ ЭРА (данные аккаунта) — не коммитить
+/era/
+
+# логин/пароль АСМ ЭРА для экрана «Приборы» — не коммитить
+/secrets.properties
