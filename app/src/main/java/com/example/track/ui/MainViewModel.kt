@@ -37,16 +37,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app get() = getApplication<Application>()
 
-    /** Подтвердить введённый борт. true — сохранён и окно закрыто; false — ошибка. */
+    /** Подтвердить введённый борт. true — сохранён и машина выбрана; false — ошибка. */
     fun confirmBoard(input: String): Boolean {
         val board = input.trim().toIntOrNull()
-        if (board == null || board !in Config.BOARD_NUMBERS || input.length != 4) return false
+        if (board == null || input.length != 4) return false
+        val v = Config.ERA_VEHICLES.firstOrNull { it.plate == board.toString() } ?: return false
         Repo.setBoardNumber(board)
-        // борт сопоставлен с машиной — экран «Приборы» сразу показывает её
-        val plate = Config.BOARD_TO_PLATE[board]
-        if (plate != null) {
-            Config.ERA_VEHICLES.firstOrNull { it.plate == plate }?.let { Repo.selectVehicle(it) }
-        }
+        // борт соответствует машине — экран «Приборы» сразу показывает её
+        Repo.selectVehicle(v)
         return true
     }
     fun startShift() {

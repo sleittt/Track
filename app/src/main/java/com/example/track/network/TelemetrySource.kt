@@ -213,11 +213,13 @@ class EraTelemetrySource : TelemetrySource {
             rpm = num("engine_rpm")?.toInt(),
             engineLoadPct = num("engine_load_percent")?.toInt(),
             coolantTempC = num("coolant_temp_c")?.toInt(),
+            cabinTempC = num("temperature_inside_c")?.toFloat(),
             fuelLevelL = num("fuel_l")?.toFloat(),
             fuelPercent = num("fuel_percent")?.toInt(),
             acceleratorPct = num("accelerator_pedal_percents")?.toInt(),
             voltageV = num("external_power_mv")?.let { (it / 1000).toFloat() },
-            odometerKm = num("mileage_km"),
+            odometerKm = (num("mileage_km") ?: num("tracker_gnss_odometer_m")?.div(1000.0)),
+            engineHours = num("mhours")?.toFloat(),
             fields = f,
             updatedAt = System.currentTimeMillis()
         )

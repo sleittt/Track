@@ -44,7 +44,10 @@ object TelemetryPoller {
             while (isActive) {
                 val vehicle = TrackerState.selectedVehicle.value
                 // данные другой машины на экране не держим
-                if (TrackerState.telemetry.value?.vehicleId != vehicle.uuid) TrackerState.telemetry.value = null
+                if (TrackerState.telemetry.value?.vehicleId != vehicle.uuid) {
+                    TrackerState.telemetry.value = null
+                    TrackerState.cabinTempC.value = null
+                }
 
                 if (!demo && !TrackerState.online.value) {
                     TrackerState.telemetryStatus.value = TelemetryStatus(false, "нет связи")
@@ -54,6 +57,9 @@ object TelemetryPoller {
                         // пока шёл запрос, могли выбрать другую машину — тогда ответ не показываем
                         if (TrackerState.selectedVehicle.value.uuid == vehicle.uuid) {
                             TrackerState.telemetry.value = t
+                            // температура салона приходит только у машин с датчиком (чаще троллейбусы);
+                            // если поля нет — не трогаем, останется заглушка «— °C»
+                            TrackerState.cabinTempC.value = t.cabinTempC
                             TrackerState.telemetryStatus.value =
                                 TelemetryStatus(true, if (demo) "ДЕМО-данные" else "АСМ ЭРА ✓")
                         }

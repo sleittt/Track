@@ -93,7 +93,7 @@ private fun BoardEntryDialog(vm: MainViewModel, savedBoard: Int) {
             Button(
                 onClick = {
                     val ok = vm.confirmBoard(text)
-                    if (!ok) error = "Нужен борт из ${Config.BOARD_NUMBERS.first}–${Config.BOARD_NUMBERS.last}"
+                    if (!ok) error = "Нужен существующий борт из 2301–2394"
                 }
             ) { Text("Войти") }
         },

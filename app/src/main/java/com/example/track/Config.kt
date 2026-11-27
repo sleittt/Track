@@ -11,18 +11,6 @@ object Config {
 
     // ---------- Борт ----------
 
-    /** Все допустимые номера бортов (4 цифры). */
-    val BOARD_NUMBERS: IntRange = 2301..2394
-
-    /**
-     * Соответствие «бортовой номер → госномер машины в АСМ ЭРА».
-     * Когда водитель вводит борт, экран «Приборы» сразу переключается на эту машину.
-     * Госномера — ровно как в ERA_VEHICLES. Незаполненные борта просто не переключают машину.
-     */
-    val BOARD_TO_PLATE: Map<Int, String> = mapOf(
-        // 2301 to "С236ОН58",
-    )
-
     /**
      * Метки 108 и 109 стоят рядом, их сигналы накладываются, поэтому при отрисовке
      * загруженного трека показывается только ОДНА из них — та, что соответствует
@@ -192,28 +180,106 @@ object Config {
     val ERA_LOGIN: String = BuildConfig.ERA_LOGIN
     val ERA_PASSWORD: String = BuildConfig.ERA_PASSWORD
 
-    /** Машина в АСМ ЭРА: госномер и uuid. */
+    /** Машина в АСМ ЭРА: борт (имя машины) и uuid. */
     data class EraVehicle(val plate: String, val uuid: String)
 
-    /** Машины группы «82с» в АСМ ЭРА. */
+    /** Машины троллейбусного парка «uservice» в АСМ ЭРА (борт → uuid). Получено через API. */
     val ERA_VEHICLES = listOf(
-        EraVehicle("С236ОН58", "569007cf-40a8-470b-a482-b4176e783555"),
-        EraVehicle("С364РВ58", "f2728a79-a3a8-4c9c-8b58-337390c9dc10"),
-        EraVehicle("С380РВ58", "76153813-6017-4221-a51d-7176bb99632a"),
-        EraVehicle("С389РВ58", "0653378f-8a74-43e5-91c9-453a899a5969"),
-        EraVehicle("С398РВ58", "f4e55025-e0c6-4803-aa3b-760e28cf828b"),
-        EraVehicle("С400РВ58", "f0223f00-c32d-409a-a872-a9e21daaaae5"),
-        EraVehicle("С401РВ58", "12d350a0-79eb-4593-96e9-e22abb0b6511"),
-        EraVehicle("С445РВ58", "e46024c3-836a-4eab-843c-c9b594c4c3ac"),
-        EraVehicle("С489РВ58", "25987a78-3376-4cb4-adf7-63ddb9e43e6e"),
-        EraVehicle("С512РВ58", "7839c7ae-4a23-4ba5-b2a2-f91faa0e6b4c"),
-        EraVehicle("С519РВ58", "c55ff059-f2a9-492d-baec-bdaa808b6a16"),
-        EraVehicle("С526РВ58", "45d12ebb-690e-4b02-88d3-16f786f0f34c"),
-        EraVehicle("С528РВ58", "01ce2f28-4322-4243-aaaa-5503c07a7b52"),
-        EraVehicle("С529РВ58", "22da31a3-832f-4042-b7b6-3265605b4a50"),
-        EraVehicle("С536РВ58", "b57465cb-381d-4edb-9b97-40255540160c"),
-        EraVehicle("С751РВ58", "148f4683-73aa-4a37-99d7-344ca2925b87"),
-    )
+        EraVehicle("2336", "110bfa3c-9b4d-4c8f-b53c-6bd56edcbe98"),
+        EraVehicle("2377", "6e752106-bd03-4e05-a432-931849689e38"),
+        EraVehicle("2306", "7428def6-ce54-49ac-a487-026aa24864bb"),
+        EraVehicle("2302", "416b51b6-8e52-4e91-84fe-4cf9017fee45"),
+        EraVehicle("2334", "1c7dad07-f86c-4e1b-a56e-a52dd17e6556"),
+        EraVehicle("2314", "9f66091f-5eb4-439a-ae50-2054c06d6739"),
+        EraVehicle("2375", "8ed68bc6-95ec-4cd0-a5e9-ab6dc4906a36"),
+        EraVehicle("2393", "d9e747f3-8473-4779-8c36-cd273d0a79d4"),
+        EraVehicle("2363", "bc617035-c66b-4cb3-babd-105df16781e3"),
+        EraVehicle("2304", "706246b7-2641-445a-ae42-3ad19a1da5a6"),
+        EraVehicle("2327", "6d82c6fa-3df1-4e28-a9e2-1feb84741e10"),
+        EraVehicle("2303", "e8fe99e0-4ff0-498a-ab76-c38dec5ee1be"),
+        EraVehicle("2379", "a5a90ce0-73a7-4f37-9a6b-1dfac47bb0d6"),
+        EraVehicle("2359", "4912d4d7-703f-498e-acf4-5743791ce7cf"),
+        EraVehicle("2315", "f1bd590c-b6e6-42a4-8c1c-586d831c57ca"),
+        EraVehicle("2353", "9e55b31d-8786-4ebd-a502-37dad33eb541"),
+        EraVehicle("2344", "308a67ed-8e11-421f-b55d-6b5b41e65df6"),
+        EraVehicle("2348", "f8228db2-a894-442d-af77-6a0b31811c81"),
+        EraVehicle("2323", "14ca6c13-8ee5-4415-a336-6a82a999725a"),
+        EraVehicle("2325", "9d87c9e9-a50c-4c10-8dbb-c1a91517cfb1"),
+        EraVehicle("2356", "2f672614-2437-4ac5-bed9-42e501de7c94"),
+        EraVehicle("2320", "9f00bdff-2433-446a-9822-2cf6563b7bc0"),
+        EraVehicle("2311", "9fd79e3f-1619-4127-99c8-2a767c4753a8"),
+        EraVehicle("2364", "0a44f4f8-8d4f-4bfb-a9e4-8260d1e9b7c6"),
+        EraVehicle("2319", "6ec72e79-d543-4f05-b987-0d81919f275d"),
+        EraVehicle("2316", "4fabc2a4-1ef3-4373-81e5-d9a5cbf9854e"),
+        EraVehicle("2342", "29b4e408-75db-4eb8-8d7b-9300fada0008"),
+        EraVehicle("2392", "b3dca6fa-17db-46e9-83e0-f15aca08f6f2"),
+        EraVehicle("2322", "a3e13de8-5a5c-4f65-b0ff-56174abb592f"),
+        EraVehicle("2301", "310295f3-66d3-4513-b9f3-3430a515fc50"),
+        EraVehicle("2337", "2ffd7b66-a402-41b8-8afe-98c06cb23097"),
+        EraVehicle("2332", "417114e4-459d-439e-a193-b9863ce22be1"),
+        EraVehicle("2368", "8e0f4bbd-b7d3-46b2-848e-bb8ef1d4271d"),
+        EraVehicle("2329", "61dfd119-04b6-499a-b370-8b7729cb7293"),
+        EraVehicle("2387", "17d51162-41ee-45ba-9c2c-fdbae4c21d58"),
+        EraVehicle("2382", "1f49b12f-b26d-4cb5-977a-c0bc917b290a"),
+        EraVehicle("2333", "4a472822-39ea-464c-acaf-6832b537db80"),
+        EraVehicle("2317", "4069abcd-a5a7-4ea2-99ad-bdcbdba56755"),
+        EraVehicle("2312", "d81e8881-1bfe-4875-aa91-cbc55b86c688"),
+        EraVehicle("2331", "77ec40c4-bb8b-4183-a7af-3958db06fe4c"),
+        EraVehicle("2328", "a92fd628-806c-4f7a-8dc9-b26d95535ed9"),
+        EraVehicle("2305", "e01ad28a-ac17-42d8-8c75-85f6fc4aa050"),
+        EraVehicle("2352", "2795efcb-1545-4bcf-8752-65c3e688676d"),
+        EraVehicle("2318", "3d87d961-543b-40af-8da6-93669b1e3c1a"),
+        EraVehicle("2341", "ddbf5ee0-9e6d-454d-b033-18a5ca1f851a"),
+        EraVehicle("2388", "994e9986-aa77-42a4-9319-3ceed26d67c0"),
+        EraVehicle("2390", "8e46bed5-a218-463d-86bb-bf32030c9dad"),
+        EraVehicle("2307", "ddc58f34-59b7-40c5-bf93-5e8ed5ed0cff"),
+        EraVehicle("2361", "bd51ab02-d8e6-453d-91be-23d97946d783"),
+        EraVehicle("2362", "0abda362-ce11-4c4c-b348-8ff077543cd5"),
+        EraVehicle("2376", "40881c8b-2b88-42fd-ba68-74c6428f330e"),
+        EraVehicle("2326", "2488958a-e40c-4179-ba5a-fe10e8e9e8a3"),
+        EraVehicle("2308", "fe767d0b-6582-4f3f-a8e6-ce1b5101c9fd"),
+        EraVehicle("2391", "ed4118c2-1ca9-465a-ba1f-0944860f6c58"),
+        EraVehicle("2321", "314ac01b-16ce-4b71-adcd-26266874c89c"),
+        EraVehicle("2383", "c7b9e28d-4af5-4181-a466-d8ccdf548bc3"),
+        EraVehicle("2349", "45575b7b-04a6-432d-9ebf-4568166df8aa"),
+        EraVehicle("2394", "5a8fd039-8e55-44bf-8dbf-976f3f13f35b"),
+        EraVehicle("2309", "97aedd0f-0abb-430b-af15-fbad768ea1d2"),
+        EraVehicle("2346", "29ebbe62-3b30-4b24-930c-6240585a354a"),
+        EraVehicle("2351", "1787ae09-2d0a-4a43-bf56-278ff58837bf"),
+        EraVehicle("2355", "893caea4-c036-4fb2-b859-b90aae410a5a"),
+        EraVehicle("2357", "a2a6a91f-c464-447b-8075-4891d28be95c"),
+        EraVehicle("2358", "1343ed61-16ce-4dd0-84ff-45becbb6ff43"),
+        EraVehicle("2385", "2dc09478-c759-4d05-b896-19187dd255c8"),
+        EraVehicle("2310", "dcb2015c-666f-46e2-9219-4955b3def5c0"),
+        EraVehicle("2339", "50a382aa-ad16-435f-af58-55eea8ecae08"),
+        EraVehicle("2380", "8fc546c0-7b21-4fd3-b08f-8678ee8c51dc"),
+        EraVehicle("2372", "666cc8f1-cbfe-468e-952d-bb35d0bed865"),
+        EraVehicle("2370", "6581f125-ff4b-4d76-bdae-f5a46f672c65"),
+        EraVehicle("2371", "c2cdbace-b1ed-4e7e-9088-625daac6e6d6"),
+        EraVehicle("2389", "d811ccf9-970a-4a97-aadd-a45e785ed0aa"),
+        EraVehicle("2345", "62a454e2-8c91-4d5d-8597-fde771c1e024"),
+        EraVehicle("2335", "ac29d178-8629-4286-b6f8-5800191e6e0c"),
+        EraVehicle("2347", "72199fbd-0359-4bfd-9cc7-589a1260c99c"),
+        EraVehicle("2343", "66baf427-0a6e-4ffe-bb69-fc129baa535c"),
+        EraVehicle("2354", "9b92ae3b-c1ac-4caa-8fb1-fd4723201f2c"),
+        EraVehicle("2381", "bcc9f41a-888e-4c95-9701-e4158def8782"),
+        EraVehicle("2338", "91e7b3ae-1eef-43b2-aeb4-1a8952d9e76a"),
+        EraVehicle("2378", "25eb109d-39fa-46c9-89ec-e28e19b592a2"),
+        EraVehicle("2324", "45dba16d-3791-4945-8791-3d196940006a"),
+        EraVehicle("2340", "9a504362-db0f-497b-aac2-baa5f1bf2f36"),
+        EraVehicle("2330", "68b7eae5-9b52-48d3-a989-bb86e6da0281"),
+        EraVehicle("2373", "1effa48b-ad80-4279-b707-576943adc6f2"),
+        EraVehicle("2360", "66403dde-e6c1-435f-a119-a12fae1cbdfd"),
+        EraVehicle("2350", "26efc04a-1e90-42a2-b22b-31c43d7af234"),
+        EraVehicle("2365", "2dadd536-0787-4285-ae65-8d3cf0d33bbb"),
+        EraVehicle("2366", "4f4d1f61-39d9-4b7d-af83-c8be9cf00556"),
+        EraVehicle("2386", "50b76dd7-7379-42f2-8c5e-04ae6c29225d"),
+        EraVehicle("2384", "9530b143-a430-47f9-8f26-5557ce54c834"),
+        EraVehicle("2313", "63f9a5bf-9678-46ac-8e11-3a4a87e96b44"),
+        EraVehicle("2374", "9bf3352d-4ae6-4da7-9f97-13cad0f5b835"),
+        EraVehicle("2367", "3d14c659-5761-4f73-a881-21c376e042f2"),
+        EraVehicle("2369", "c1e7052c-7795-4745-83b6-09d1263e4dab"),
+    ).sortedBy { it.plate.toIntOrNull() ?: 0 }
 
     /** Как часто опрашивать API, пока открыт экран «Приборы». */
     const val TELEMETRY_POLL_MS = 3_000L

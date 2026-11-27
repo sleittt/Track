@@ -27,13 +27,17 @@ data class VehicleTelemetry(
     val rpm: Int? = null,
     val engineLoadPct: Int? = null,
     val coolantTempC: Int? = null,
+    /** Температура внутри транспорта (салон), °C. Есть только у машин с датчиком (чаще троллейбусы). */
+    val cabinTempC: Float? = null,
     val fuelLevelL: Float? = null,
     val fuelPercent: Int? = null,
     val acceleratorPct: Int? = null,
     /** Бортовое напряжение, В. */
     val voltageV: Float? = null,
-    /** Пробег машины, км (одометр по CAN). */
+    /** Пробег машины, км. Сначала одометр по CAN, иначе одометр трекера GNSS. */
     val odometerKm: Double? = null,
+    /** Наработка двигателя, ч (моточасы), если приходит. */
+    val engineHours: Float? = null,
     /** Все поля сообщения как пришли из API — для отладки. */
     val fields: Map<String, Any?> = emptyMap(),
 

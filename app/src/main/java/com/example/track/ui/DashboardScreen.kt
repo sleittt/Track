@@ -284,6 +284,19 @@ private fun EnginePanel(t: VehicleTelemetry?, status: TelemetryStatus, itemModif
         modifier = itemModifier
     )
     MetricCard("Пробег", t?.odometerKm?.let { "%.0f".format(it) }, "км", modifier = itemModifier)
+    MetricCard(
+        "Температура салона",
+        t?.cabinTempC?.let { "%.1f".format(it) },
+        "°C",
+        fraction = t?.cabinTempC?.let { (it + 10) / 40f }, modifier = itemModifier
+    )
+    MetricCard("Напряжение", t?.voltageV?.let { "%.1f".format(it) }, "В", modifier = itemModifier)
+    MetricCard(
+        "Наработка",
+        t?.engineHours?.let { "%.1f".format(it) },
+        "ч",
+        modifier = itemModifier
+    )
 }
 
 /** Показатель с необязательной полосой (зелёный → жёлтый → красный, как на примере). */
