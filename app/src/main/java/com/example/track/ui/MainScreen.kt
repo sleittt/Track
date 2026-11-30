@@ -129,6 +129,8 @@ fun MainScreen(vm: MainViewModel, outerPadding: PaddingValues = PaddingValues())
     // место определяется сразу при открытии приложения, не дожидаясь начала смены
     LaunchedEffect(locationOk) {
         if (locationOk) {
+            // дали разрешение — перезапускаем общий GPS-источник, чтобы он не стартовал пустым
+            com.example.track.location.GpsHub.refresh(context)
             layers.myLocation.enableMyLocation()
             layers.myLocation.enableFollowLocation()
         }

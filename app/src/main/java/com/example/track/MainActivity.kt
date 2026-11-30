@@ -9,6 +9,7 @@ import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
 import androidx.core.content.ContextCompat
 import com.example.track.data.Repo
+import com.example.track.location.GpsHub
 import com.example.track.map.OfflineMap
 import com.example.track.network.Uploader
 import com.example.track.service.TrackerService
@@ -23,6 +24,8 @@ class MainActivity : ComponentActivity() {
         OfflineMap.configure(this)   // до создания MapView
         Repo.init(this)
         Uploader.start(this)
+        // единый источник GPS на весь процесс — не пересоздаётся при смене экранов/смены
+        GpsHub.ensure(this)
 
         // новый запуск экрана (не поворот): если смена закончена — прошлый трек не показываем
         if (savedInstanceState == null && !Repo.isShiftActive()) Repo.clearFinishedShift()

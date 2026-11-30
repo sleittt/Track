@@ -17,6 +17,7 @@ import com.example.track.beacon.BleScanner
 import com.example.track.beacon.PassTracker
 import com.example.track.data.Repo
 import com.example.track.data.TrackerState
+import com.example.track.location.GpsHub
 import com.example.track.location.RouteRecorder
 import com.example.track.model.NearbyBeacon
 import com.example.track.model.PassRecord
@@ -106,6 +107,8 @@ class TrackerService : Service() {
             .apply { setReferenceCounted(false); acquire(14 * 60 * 60 * 1000L) }
 
         recorder.start()
+        // единый GPS-источник: в фоне (сервис без Activity) тоже должен получать координаты
+        GpsHub.ensure(this)
         if (!scanner.start()) TrackerState.log("BLE-скан не запущен (Bluetooth выключен?)")
 
         // быстрый тик: таймауты выхода из зон + индикатор GPS
