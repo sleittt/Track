@@ -1,12 +1,18 @@
 package com.example.track.network
 
 import com.example.track.Config
+import com.example.track.data.TrackerState
 import com.example.track.model.VehicleTelemetry
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
 import kotlin.math.sin
 
 /** Откуда экран «Приборы» берёт данные. */
@@ -34,6 +40,7 @@ object EraClient {
     private var session: String? = null
     private var requestId = 0
     private var buildVersion: String = Config.ERA_BUILD_VERSION
+    @Volatile private var trustAllDone = false
 
     fun isConfigured(): Boolean = Config.ERA_LOGIN.isNotBlank() && Config.ERA_PASSWORD.isNotBlank()
 
@@ -98,11 +105,12 @@ object EraClient {
     }
 
     private fun httpGet(url: URL): String {
-        val conn = url.openConnection() as HttpURLConnection
+        val conn = open(url)
         try {
             conn.connectTimeout = 10_000
             conn.readTimeout = 30_000
             val code = conn.responseCode
+            logCertIfPresent(conn)
             if (code !in 200..299) throw IOException("HTTP $code при загрузке $url")
             return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } finally {
@@ -120,7 +128,7 @@ object EraClient {
             .put("buildVersion", buildVersion)
             .toString()
 
-        val conn = URL(Config.ERA_RPC_URL).openConnection() as HttpURLConnection
+        val conn = open(URL(Config.ERA_RPC_URL))
         try {
             conn.requestMethod = "POST"
             conn.connectTimeout = 10_000
@@ -130,6 +138,7 @@ object EraClient {
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
 
             val code = conn.responseCode
+            logCertIfPresent(conn)
             val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299 && text.isBlank()) throw IOException("HTTP $code")
@@ -145,6 +154,58 @@ object EraClient {
             return if (json.isNull("result")) null else json.get("result")
         } finally {
             conn.disconnect()
+        }
+    }
+
+    /**
+     * ВРЕМЕННО (до настройки корректных SSL-сертификатов): доверяем любому сертификату.
+     * Из 5 устройств приложение заработало только на одном — исключаем ошибку сертификата,
+     * чтобы на остальных экран «Приборы» тоже работал. Действует один раз на процесс.
+     */
+    private fun open(url: URL): HttpURLConnection {
+        if (url.protocol == "https") {
+            if (!trustAllDone) {
+                // вызывается только из объекта EraClient (single-threaded по Session), поэтому без синхронизации
+                trustAllCerts()
+                trustAllDone = true
+            }
+            return url.openConnection() as HttpURLConnection
+        }
+        return url.openConnection() as HttpURLConnection
+    }
+
+    @Volatile private var certLogged = false
+
+    /** Пишем параметры HTTP-сертификата, который реально отдал сервер (один раз на процесс). */
+    private fun logCertIfPresent(conn: HttpURLConnection) {
+        if (certLogged) return
+        val https = conn as? HttpsURLConnection ?: return
+        certLogged = true
+        // после connect()/responseCode Android отдаёт реальный peer-сертификат
+        val peer = try { https.serverCertificates?.firstOrNull() as? X509Certificate } catch (_: Exception) { null }
+        if (peer == null) return
+        TrackerState.log(
+            "сервер мониторинга, сертификат: " + peer.subjectX500Principal.name
+        )
+        TrackerState.log(
+            "  issuer: " + peer.issuerX500Principal.name +
+                    " | действ. до: " + peer.notAfter +
+                    " | серийный: " + peer.serialNumber.toString(16)
+        )
+    }
+
+    private fun trustAllCerts() {
+        try {
+            val tm = object : X509TrustManager {
+                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
+                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
+                override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
+            }
+            val ctx = SSLContext.getInstance("TLS")
+            ctx.init(null, arrayOf(tm), SecureRandom())
+            HttpsURLConnection.setDefaultSSLSocketFactory(ctx.socketFactory)
+            HttpsURLConnection.setDefaultHostnameVerifier { _, _ -> true }
+        } catch (_: Exception) {
         }
     }
 }

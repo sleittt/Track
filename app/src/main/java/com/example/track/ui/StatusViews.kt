@@ -4,6 +4,7 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.location.LocationManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +48,8 @@ internal fun StatusRow(
     bleOn: Boolean,
     online: Boolean,
     pending: Int,
-    boardNumber: Int = 0
+    boardNumber: Int = 0,
+    onExit: () -> Unit = {}
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
@@ -89,6 +91,16 @@ internal fun StatusRow(
             "Связь",
             (if (online) "есть" else "нет") + if (pending > 0) " · в очереди $pending" else "",
             if (online) GREEN else RED
+        )
+        // кнопка «Выход» (крестик): завершить вход по борту и выйти из приложения
+        Text(
+            "✕",
+            color = GRAY,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier
+                .align(Alignment.CenterVertically)
+                .clickable(onClick = onExit)
+                .padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
 }

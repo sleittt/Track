@@ -42,6 +42,8 @@ object TrackerState {
     val telemetryStatus = MutableStateFlow(TelemetryStatus())
     /** Машина, данные которой показывает экран «Приборы» (выбор сохраняется в Repo). */
     val selectedVehicle = MutableStateFlow(Config.ERA_VEHICLES.first())
+    /** Машина по ВВЕДЁННОМУ при входе борту — именно её температура на карте. */
+    val boardVehicle = MutableStateFlow<Config.EraVehicle?>(null)
     /** Примерное место (Wi-Fi/вышки) — только для показа на карте, в маршрут не идёт. */
     val approxLocation = MutableStateFlow<Location?>(null)
     /** Сколько GPS-точек отброшено как отлёты за время работы. */

@@ -29,7 +29,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,7 +55,6 @@ import com.example.track.data.Repo
 import com.example.track.data.TrackerState
 import com.example.track.model.TelemetryStatus
 import com.example.track.model.VehicleTelemetry
-import com.example.track.network.TelemetryPoller
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -79,11 +77,13 @@ private const val TELEMETRY_FRESH_MS = 60_000L
 /**
  * Экран «Приборы». ВСЕ показатели — только из API АСМ ЭРА (TrackerState.telemetry),
  * GPS и данные нашего приложения здесь не используются. Своё здесь только часы и дата.
- *  - машина выбирается нажатием на госномер вверху (список Config.ERA_VEHICLES);
+ *  - машина «Приборов» выбирается нажатием на госномер вверху (список Config.ERA_VEHICLES),
+ *    а температура на КАРТЕ всегда относится к введённому при входе борту (независимо от выбора);
  *  - скорость, обороты, нагрузка, температура ОЖ, топливо, пробег — последнее сообщение
  *    трекера машины (Tracks.recentPoints, поля CAN);
  *  - данные поездки — заготовка: метод API для них ещё не подключён, пока «—».
- * API опрашивается, только пока этот экран открыт (TelemetryPoller).
+ * API опрашивается всё время, пока приложение живо (TelemetryPoller стартует в MainActivity),
+ * чтобы температура и приборы обновлялись и без захода на этот экран.
  * В альбомной ориентации раскладка как на примере: слева поездка, в центре спидометр,
  * справа двигатель. В портретной — всё друг под другом.
  */
@@ -93,11 +93,8 @@ fun DashboardScreen(outerPadding: PaddingValues = PaddingValues()) {
     val status by TrackerState.telemetryStatus.collectAsState()
     val vehicle by TrackerState.selectedVehicle.collectAsState()
 
-    // опрос API — только пока экран на виду
-    DisposableEffect(Unit) {
-        TelemetryPoller.start()
-        onDispose { TelemetryPoller.stop() }
-    }
+    // опрос API запускается в MainActivity (на весь процесс) — температура/приборы
+    // обновляются и без захода на этот экран (см. TelemetryPoller.start)
 
     // часы и «свежесть» данных обновляем раз в секунду
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -182,7 +179,8 @@ private fun TopLine(now: Long, t: VehicleTelemetry?, vehicle: Config.EraVehicle)
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // госномер: нажать — выбрать другую машину
+        // госномер машины «Приборов»: нажать — выбрать другую машину
+        // (температура на карте при этом НЕ меняется: она всегда от введённого борта)
         var menu by remember { mutableStateOf(false) }
         Box {
             Text(

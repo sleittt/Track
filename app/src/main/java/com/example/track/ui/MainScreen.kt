@@ -156,7 +156,10 @@ fun MainScreen(vm: MainViewModel, outerPadding: PaddingValues = PaddingValues())
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(outerPadding).padding(padding)) {
 
-            StatusRow(recording, gps, bleOn, online, pending, boardNumber)
+            StatusRow(
+                recording, gps, bleOn, online, pending, boardNumber,
+                onExit = { (context as? androidx.activity.ComponentActivity)?.let { vm.exitApp(it) } }
+            )
 
             // ---------- карта ----------
             Box(Modifier.fillMaxWidth().weight(0.55f).clipToBounds()) {
@@ -190,16 +193,25 @@ fun MainScreen(vm: MainViewModel, outerPadding: PaddingValues = PaddingValues())
                 }
                 // температура в салоне — правый верхний угол карты, показываем всегда
                 // (данных нет — заглушка «—»)
-                Text(
-                    "\uD83C\uDF21 " + (cabinTemp?.let { "%.1f °C".format(it) } ?: "— °C"),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelLarge,
+                Column(
+                    horizontalAlignment = Alignment.End,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(end = 8.dp, top = 8.dp)
                         .background(Color(0xCC000000), RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
-                )
+                ) {
+                    Text(
+                        "Температура в салоне",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    Text(
+                        "\uD83C\uDF21 " + (cabinTemp?.let { "%.1f °C".format(it) } ?: "— °C"),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
                 // кнопка видна, только пока на карте загруженный путь
                 if (imported.isNotEmpty() || importedMarks.isNotEmpty()) {
                     Button(

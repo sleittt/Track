@@ -1,13 +1,20 @@
 package com.example.track.data
 
 import android.content.Context
+import android.content.ContentValues
 import android.content.SharedPreferences
+import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
 import com.example.track.Config
 import com.example.track.location.Geo
 import com.example.track.model.PassRecord
 import com.example.track.model.PointSource
 import com.example.track.model.TrackPoint
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,12 +29,22 @@ object Repo {
     private lateinit var passFile: File
     private lateinit var prefs: SharedPreferences
     @Volatile private var inited = false
+    private var appCtx: Context? = null
+
+    // температура салона за день: дата (yyyy-MM-dd), максимум, минимум
+    private var tempDay: String? = null
+    private var tempMax: Float? = null
+    private var tempMin: Float? = null
+    private var tempHas: Boolean = false
 
     private const val K_ACTIVE = "shift_active"
     private const val K_SHIFT_START = "shift_start"
     private const val K_BEACON_POS = "beacon_positions"
-    private const val K_DASH_VEHICLE = "dash_vehicle_uuid"
     private const val K_BOARD = "board_number"
+    private const val K_TEMP_DAY = "temp_day"
+    private const val K_TEMP_MAX = "temp_max"
+    private const val K_TEMP_MIN = "temp_min"
+    private const val K_TEMP_HAS = "temp_has"
 
     /** Выученные позиции меток: Minor -> (lat, lon, число усреднённых проходов). */
     private val learned = HashMap<Int, Triple<Double, Double, Int>>()
@@ -36,17 +53,23 @@ object Repo {
     fun init(context: Context) {
         if (inited) return
         val app = context.applicationContext
+        appCtx = app
         routeFile = File(app.filesDir, "route.csv")
         passFile = File(app.filesDir, "passes.json")
         prefs = app.getSharedPreferences("tracker", Context.MODE_PRIVATE)
         loadBeaconPositions()
-        val savedVehicle = prefs.getString(K_DASH_VEHICLE, null)
-        Config.ERA_VEHICLES.firstOrNull { it.uuid == savedVehicle }
-            ?.let { TrackerState.selectedVehicle.value = it }
+        loadTempDay()
 
         // номер борта подставляем сохранённый, но окно входа показываем ВСЕГДА
         TrackerState.boardNumber.value = prefs.getInt(K_BOARD, 0)
         TrackerState.boardNeeded.value = true
+
+        // машина «Приборов» изначально = введённый при входе борт (автоматически),
+        // ручной выбор на экране «Приборы» сохраняется только до закрытия приложения
+        val boardVehicle0 = vehicleForBoard(TrackerState.boardNumber.value)
+        TrackerState.selectedVehicle.value = boardVehicle0 ?: Config.ERA_VEHICLES.first()
+        // машина для температуры на КАРТЕ — по введённому борту
+        TrackerState.boardVehicle.value = boardVehicle0
 
 
         val active = prefs.getBoolean(K_ACTIVE, false)
@@ -84,10 +107,9 @@ object Repo {
 
     // ================= Смена =================
 
-    /** Экран «Приборы»: выбрать машину и запомнить выбор. */
+    /** Экран «Приборы»: выбрать другую машину (на время сессии). */
     fun selectVehicle(v: Config.EraVehicle) {
         TrackerState.selectedVehicle.value = v
-        prefs.edit().putString(K_DASH_VEHICLE, v.uuid).apply()
     }
 
     fun isShiftActive(): Boolean = prefs.getBoolean(K_ACTIVE, false)
@@ -98,10 +120,29 @@ object Repo {
     }
 
     /** Сохранить введённый номер борта и убрать окно входа. */
-fun setBoardNumber(board: Int) {
+    fun setBoardNumber(board: Int) {
         prefs.edit().putInt(K_BOARD, board).apply()
         TrackerState.boardNumber.value = board
         TrackerState.boardNeeded.value = false
+        // при входе в «Приборы» автоматом выбран этот борт (можно потом переключить вручную)
+        vehicleForBoard(board)?.let {
+            TrackerState.selectedVehicle.value = it
+        }
+        // машина для температуры на карте — по введённому борту
+        TrackerState.boardVehicle.value = vehicleForBoard(board)
+    }
+
+    /** Машина АСМ ЭРА по номеру борта (без сохранения). */
+    fun vehicleForBoard(board: Int): Config.EraVehicle? =
+        Config.ERA_VEHICLES.firstOrNull { it.plate == board.toString() }
+
+    /** Выход: завершить сессию входа борта — стереть номер и снова показать окно ввода. */
+    fun clearBoard() {
+        prefs.edit().remove(K_BOARD).apply()
+        TrackerState.boardNumber.value = 0
+        TrackerState.boardNeeded.value = true
+        TrackerState.boardVehicle.value = null
+        TrackerState.cabinTempC.value = null
     }
 
 
@@ -264,6 +305,79 @@ fun setBoardNumber(board: Int) {
                 learned[k.toInt()] = Triple(a.getDouble(0), a.getDouble(1), a.getInt(2))
             }
         } catch (_: Exception) {
+        }
+    }
+
+    // ================= Температура салона: суточный отчёт макс/мин =================
+
+    private fun today(): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    private fun loadTempDay() {
+        tempDay = prefs.getString(K_TEMP_DAY, null)
+        tempMax = prefs.getFloat(K_TEMP_MAX, Float.NaN).takeIf { it.isFinite() }
+        tempMin = prefs.getFloat(K_TEMP_MIN, Float.NaN).takeIf { it.isFinite() }
+        tempHas = prefs.getBoolean(K_TEMP_HAS, false)
+    }
+
+    private fun saveTempDay() {
+        prefs.edit()
+            .putString(K_TEMP_DAY, tempDay)
+            .putFloat(K_TEMP_MAX, tempMax ?: Float.NaN)
+            .putFloat(K_TEMP_MIN, tempMin ?: Float.NaN)
+            .putBoolean(K_TEMP_HAS, tempHas)
+            .apply()
+    }
+
+    /**
+     * Фиксируем очередное значение температуры салона.
+     * Ведём макс/мин за день и сохраняем в prefs, чтобы не потерять при перезапуске.
+     * При смене суток сначала выгружаем отчёт за прошлый день, затем начинаем новый.
+     */
+    @Synchronized
+    fun noteCabinTemp(c: Float) {
+        if (!c.isFinite()) return
+        val d = today()
+        // наступил новый день — сохраняем вчерашний отчёт и обнуляем накопитель
+        if (tempDay != null && tempDay != d) flushTempReport()
+        if (tempDay != d) {
+            tempMax = null
+            tempMin = null
+            tempHas = false
+            tempDay = d
+        }
+        tempMax = if (tempMax == null) c else maxOf(tempMax!!, c)
+        tempMin = if (tempMin == null) c else minOf(tempMin!!, c)
+        tempHas = true
+        saveTempDay()
+    }
+
+    /** Пришли данные с датчика снова — вызывается, когда температура обновилась и стал виден текущий день. */
+    private fun flushTempReport() {
+        val app = appCtx ?: return
+        if (!tempHas || tempMax == null || tempMin == null) return
+        val day = tempDay ?: return
+        val csv = buildString {
+            appendLine("дата,максимальная температура салона,минимальная температура салона")
+            appendLine("$day,${tempMax},${tempMin}")
+        }
+        saveToDownloadsRepo(app, "температура_$day.csv", "text/csv", csv)
+        TrackerState.log("сохранён отчёт по температуре за $day")
+    }
+
+    private fun saveToDownloadsRepo(app: Context, fileName: String, mime: String, text: String) {
+        try {
+            val resolver = app.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, mime)
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: return
+            resolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+        } catch (e: Exception) {
+            TrackerState.log("не удалось сохранить отчёт по температуре: ${e.message}")
         }
     }
 }

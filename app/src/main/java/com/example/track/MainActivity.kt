@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import com.example.track.data.Repo
 import com.example.track.location.GpsHub
 import com.example.track.map.OfflineMap
+import com.example.track.network.TelemetryPoller
 import com.example.track.network.Uploader
 import com.example.track.service.TrackerService
 import com.example.track.ui.AppRoot
@@ -26,6 +27,9 @@ class MainActivity : ComponentActivity() {
         Uploader.start(this)
         // единый источник GPS на весь процесс — не пересоздаётся при смене экранов/смены
         GpsHub.ensure(this)
+        // опрос API мониторинга на весь процесс: температура салона/приборы
+        // обновляются и без захода на экран «Приборы»
+        TelemetryPoller.start()
 
         // новый запуск экрана (не поворот): если смена закончена — прошлый трек не показываем
         if (savedInstanceState == null && !Repo.isShiftActive()) Repo.clearFinishedShift()

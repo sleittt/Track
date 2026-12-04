@@ -37,14 +37,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app get() = getApplication<Application>()
 
-    /** Подтвердить введённый борт. true — сохранён и машина выбрана; false — ошибка. */
+    /** Подтвердить введённый борт. true — сохранён и машина для карты выбрана; false — ошибка. */
     fun confirmBoard(input: String): Boolean {
         val board = input.trim().toIntOrNull()
         if (board == null || input.length != 4) return false
-        val v = Config.ERA_VEHICLES.firstOrNull { it.plate == board.toString() } ?: return false
-        Repo.setBoardNumber(board)
-        // борт соответствует машине — экран «Приборы» сразу показывает её
-        Repo.selectVehicle(v)
+        if (Repo.vehicleForBoard(board) == null) return false
+        Repo.setBoardNumber(board)   // машина для температуры на карте = введённый борт
         return true
     }
     fun startShift() {
@@ -66,6 +64,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             TrackerState.recording.first { !it }
             exportRoute()
         }
+    }
+
+    /**
+     * Выход из приложения: завершаем сессию входа борта (окно ввода появится снова),
+     * останавливаем смену, если она идёт, и закрываем Activity (возврат на домашний экран).
+     */
+    fun exitApp(activity: android.app.Activity) {
+        if (TrackerState.recording.value) {
+            app.startService(Intent(app, TrackerService::class.java).setAction(TrackerService.ACTION_STOP))
+        }
+        // сессия входа борта завершается — номер обнуляется, окно ввода покажется заново
+        Repo.clearBoard()
+        activity.finishAffinity()
     }
 
     /** Кнопка «Скрыть путь»: убрать загруженный трек и его метки с карты. */
